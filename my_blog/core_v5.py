@@ -1338,6 +1338,13 @@ def process_post_html(page: NotStr, slug: str) -> Div:
     soup = process_komoot_embed(soup)
     soup = process_bunny_embed(soup, slug)
 
+    # Process external links to make them open in a new tab
+    links = soup.find_all("a", href=True)
+    external_links = [a for a in links if a["href"].startswith(("https://", "http://", "//"))]
+    for a in external_links:
+        a['target'] = '_blank'
+        a['rel'] = ['noopener', 'noreferrer']
+
     for anchor in soup.select("a[href]:has(img)"):
         anchor["class"] = list(dict.fromkeys(anchor.get("class", []) + ["blog-lightbox"]))
 
