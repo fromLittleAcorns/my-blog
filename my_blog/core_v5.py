@@ -111,7 +111,7 @@ __all__ = ['yt_hdrs', 'AppState', 'create_database_tables', 'create_post_databas
            'get_post_image', 'check_if_admin', 'post_card', 'add_post', 'process_upload', 'create_poster_image',
            'create_save_poster', 'get', 'save_pending', 'load_pending', 'clear_pending', 'do_upload', 'post',
            'rewrite_image_paths', 'convert_obsidian_images', 'load_md_file', 'about_content', 'about',
-           'EnhancedRenderer', 'strava_embed', 'process_strava_embeddings', 'process_gallery',
+           'EnhancedRenderer', 'strava_embed', 'process_strava_embeddings', 'process_komoot_embed', 'process_gallery',
            'process_obsidian_images', 'preprocess_markdown', 'process_you_tube_embed', 'process_bunny_embed',
            'process_cdn_images', 'process_post_html', 'sitemap']
 
@@ -989,6 +989,47 @@ def process_strava_embeddings(soup):
         if node.parent.name != "p" or len(node.parent.contents) != 1:
             raise ValueError("A strava placeholder must occupy its own paragraph.")
         node.parent.replace_with(embed)
+    return soup
+
+# %% ../nbs/05_blog_v5.ipynb #bb5e6984
+def process_komoot_embed(soup):
+    """Replace standalone Komoot placeholders with tour iframes.
+
+    Args:
+        soup: BeautifulSoup tree of rendered post HTML; modified in place.
+            Placeholders use {{komoot:tour_id|share_token|layout}}, where layout
+            is optional and may be classic (the default) or gallery.
+
+    Returns:
+        The same soup tree with matched paragraphs replaced by iframes.
+        Text that does not fully match a placeholder is left unchanged.
+
+    Raises:
+        ValueError: A matched placeholder is not the sole child of a paragraph.
+    """
+    komoot_nodes = soup.find_all(string = lambda text: text and "{{komoot" in text)
+    pattern = r'(?P<par_start><p[^>]*>)?\s*\{\{komoot:(?P<tour_id>\d+)\|(?P<share_token>[A-Za-z0-9]+)(?:\|(?P<layout>gallery|classic))?\}\}\s*(?P<para_end></p>)?'
+    for node in komoot_nodes:
+        match = re.fullmatch(pattern, node.strip())
+        if match is None: continue
+        tour_id = match.group('tour_id')
+        share_token = match.group('share_token')
+        layout = match.group('layout') or 'classic'
+        if layout == 'gallery':
+            src = f"https://www.komoot.com/tour/{tour_id}/embed?share_token={share_token}&layout=gallery&gallery=1"
+            height = "640"
+        else:
+            src = f"https://www.komoot.com/tour/{tour_id}/embed?share_token={share_token}&layout=classic&profile=1"
+            height = "700"
+        iframe = soup.new_tag('iframe')
+        iframe['src'] = src
+        iframe['height'] = height
+        iframe['width'] = "100%"
+        iframe['frameborder'] = "0"
+        iframe['scrolling'] = "no"
+        if node.parent.name != "p" or len(node.parent.contents) != 1:
+            raise ValueError("A Komoot placeholder must occupy its own paragraph.")
+        node.parent.replace_with(iframe)
     return soup
 
 # %% ../nbs/05_blog_v5.ipynb #14861dcb
